@@ -28,4 +28,4 @@ changes are allowed.
   They come from `timmo001/workflows`, pinned in `.github/workflows/`.
 - A GitHub release runs the release workflow, which publishes
   `calendar-agenda-card.js`.
-- Renovate handles dependency updates.
+- Upkeep applies the dependency updates, following `renovate.json`.
