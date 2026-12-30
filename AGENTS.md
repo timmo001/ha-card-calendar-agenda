@@ -2,7 +2,7 @@
 
 This is Calendar Agenda Card, a Home Assistant Lovelace card that shows
 calendar events as an agenda. It is written in TypeScript with Lit, and built to
-`dist/calendar-agenda-card.js` for HACS. The card is experimental, so breaking
+`dist/calendar-agenda-card.js` for the Marketplace. The card is experimental, so breaking
 changes are allowed.
 
 ## Stack
@@ -24,7 +24,7 @@ changes are allowed.
 
 ## Rollout
 
-- Lint, build and HACS validate run on pull requests and on pushes to `main`.
+- Lint, build and Marketplace validate run on pull requests and on pushes to `main`.
   They come from `timmo001/workflows`, pinned in `.github/workflows/`.
 - A GitHub release runs the release workflow, which publishes
   `calendar-agenda-card.js`.
