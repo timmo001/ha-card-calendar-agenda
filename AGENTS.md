@@ -17,7 +17,7 @@ changes are allowed.
 
 ## Checks
 
-- `mise run check` lints and builds. Run it before a commit.
+- `mise run check` lints, tests and builds. Run it before a commit.
 - `mise run format` formats with Prettier. It isn't in `check` yet, because some
   existing files aren't formatted.
 - The pre-push hook (`hk.pkl`) runs `mise run lint`.

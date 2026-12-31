@@ -32,6 +32,11 @@ description = "Build the card"
 depends = ["install"]
 run = "pnpm build"
 
+[tasks.test]
+description = "Run the unit tests"
+depends = ["install"]
+run = "pnpm test"
+
 [tasks.check]
-description = "Lint and build"
-depends = ["lint", "build"]
+description = "Lint, test and build"
+depends = ["lint", "test", "build"]
