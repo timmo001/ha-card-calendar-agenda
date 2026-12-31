@@ -453,7 +453,7 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
           .stateObj=${calendar}
           .icon=${icons[event.calendar] || (calendar ? undefined : "mdi:calendar")}
         ></ha-state-icon>
-        <span class="name">${event.title}</span>
+        <span class="name" title=${event.title}>${event.title}</span>
         <span class="when">${formatWhen(event, options)}</span>
       </li>`;
     });
