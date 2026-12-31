@@ -72,4 +72,4 @@ All of them are in the visual editor.
 
 The icons are shown in the `rows` layout. A calendar without an `icon` uses its entity's own.
 
-Rows show events under way first, the soonest to end on top, then the coming ones. Times and days follow the language, time format and time zone in your Home Assistant profile.
+Rows show events under way first, the soonest to end on top, then the coming ones. Times and days follow the language, time format and time zone in your Home Assistant profile. The words Today, Tomorrow, Ends and Until are in English for now.
