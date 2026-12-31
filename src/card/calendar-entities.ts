@@ -40,23 +40,12 @@ export function calendarIcons(
 export function configToForm(
   config: CalendarAgendaCardConfig
 ): CalendarAgendaCardFormData {
-  const form: CalendarAgendaCardFormData = {};
-
-  for (const [key, value] of Object.entries(config)) {
-    if (key !== "entities") {
-      form[key] = value;
-    } else if (config.entities) {
-      form.entities = calendarIds(config);
-    }
-  }
-
-  form.layout ??= "list";
-
-  if (config.entities) {
-    form.icons = calendarIcons(config);
-  }
-
-  return form;
+  return {
+    ...config,
+    layout: config.layout ?? "list",
+    entities: config.entities && calendarIds(config),
+    ...(config.entities && { icons: calendarIcons(config) }),
+  };
 }
 
 /** Keeps what the form didn't change, and the order of the keys, as written. */
@@ -64,7 +53,7 @@ export function formToConfig(
   form: CalendarAgendaCardFormData,
   previous: CalendarAgendaCardConfig
 ): CalendarAgendaCardConfig {
-  const { entities, icons, layout } = form;
+  const { icons, ...rest } = form;
 
   const written = new Map(
     (previous.entities ?? []).map((calendar) => [
@@ -73,31 +62,26 @@ export function formToConfig(
     ])
   );
 
-  const config: CalendarAgendaCardConfig = {};
+  // Writing to a key that's already there keeps its place.
+  const config: CalendarAgendaCardConfig = rest;
 
-  for (const [key, value] of Object.entries(form)) {
-    if (key === "icons") {
-      continue;
-    }
+  if (!form.layout || (form.layout === "list" && !previous.layout)) {
+    delete config.layout;
+  }
 
-    if (key === "layout") {
-      if (layout && (layout !== "list" || previous.layout)) {
-        config.layout = layout;
+  if (form.entities) {
+    config.entities = form.entities.map((entity) => {
+      const old = written.get(entity) ?? entity;
+      const icon = icons?.[entity] || undefined;
+
+      if (icon === (calendarIcon(old) || undefined)) {
+        return old;
       }
-    } else if (key === "entities") {
-      config.entities = entities?.map((entity) => {
-        const old = written.get(entity) ?? entity;
-        const icon = icons?.[entity] || undefined;
 
-        if (icon === (calendarIcon(old) || undefined)) {
-          return old;
-        }
-
-        return icon ? { entity, icon } : entity;
-      });
-    } else {
-      config[key] = value;
-    }
+      return icon ? { entity, icon } : entity;
+    });
+  } else {
+    delete config.entities;
   }
 
   return config;
