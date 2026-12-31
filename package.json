@@ -1,6 +1,7 @@
 {
   "name": "ha-card-calendar-agenda",
   "version": "0.12.0",
+  "private": true,
   "type": "module",
   "description": "Home Assistant Calendar Agenda Card",
   "main": "src/card/calendar-agenda-card.js",
