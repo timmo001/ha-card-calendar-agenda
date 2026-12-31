@@ -18,7 +18,7 @@ export enum TimeZone {
 export interface FrontendLocaleData {
   language: string;
   number_format: NumberFormat;
-  time_format: "24" | "12" | "system";
+  time_format: "24" | "12" | "language" | "system";
   first_weekday: 0 | 1;
   time_zone: TimeZone;
 }

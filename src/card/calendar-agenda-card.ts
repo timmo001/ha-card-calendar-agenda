@@ -18,7 +18,13 @@ import { BaseElement } from "../utils/base-element";
 import { cardStyle } from "../utils/card-styles";
 import { registerCustomCard } from "../utils/custom-cards";
 import { getDateRange } from "../utils/date-range";
-import { isToday, formatDateTime, formatDuration } from "../utils/datetime";
+import {
+  isToday,
+  formatDateTime,
+  formatDuration,
+  whenOptions,
+} from "../utils/datetime";
+import { currentEvents, formatWhen } from "../utils/event-when";
 import {
   CARD_DESCRIPTION,
   CARD_NAME_FRIENDLY,
@@ -29,6 +35,7 @@ import {
   CalendarAgendaCardConfig,
   calendarAgendaCardConfigStruct,
 } from "./calendar-agenda-card-config";
+import { calendarIcons, calendarIds } from "./calendar-entities";
 
 registerCustomCard({
   type: CARD_NAME,
@@ -145,7 +152,7 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
   }
 
   private _computeSubscriptionKey(): string {
-    const entityIds = this._config?.entities || [];
+    const entityIds = calendarIds(this._config);
     const dr = this._config?.date_range || "today";
     const now = new Date();
     const dayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
@@ -158,7 +165,7 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
   }
 
   private _mergeSubscriptionEvents(): void {
-    const entityIds = this._config?.entities || [];
+    const entityIds = calendarIds(this._config);
     const merged: CalendarEvent[] = [];
 
     for (const id of entityIds) {
@@ -177,7 +184,7 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
       return;
     }
 
-    const entityIds = this._config.entities || [];
+    const entityIds = calendarIds(this._config);
     const key = this._computeSubscriptionKey();
 
     if (key === this._lastSubscriptionKey && this._calendarUnsubs.length > 0) {
@@ -252,7 +259,7 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
       return;
     }
 
-    const entityIds = this._config.entities || [];
+    const entityIds = calendarIds(this._config);
 
     // Only fetch if entities changed or first time
     if (
@@ -297,7 +304,7 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
     }
 
     const seen = new Map<string, CalendarEvent>();
-    const entityPriority = this._config.entities;
+    const entityPriority = calendarIds(this._config);
 
     // Build priority map: lower index = higher priority
     const priorityMap = new Map<string, number>();
@@ -338,14 +345,15 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
     }
 
     const now = new Date();
+    const rows = this._config.layout === "rows";
 
-    let sortedEvents = this._events
-      ? [...this._events]
+    let sortedEvents = rows
+      ? currentEvents(this._events ?? [], whenOptions(this.hass, now))
+      : [...(this._events ?? [])]
           .filter((event) => isAfter(new Date(event.end || event.start), now))
           .sort(
             (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()
-          )
-      : [];
+          );
 
     // Apply deduplication if enabled
     if (this._config?.dedupe_events) {
@@ -366,6 +374,7 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
       class=${classMap({
         "hide-background": this._cardOpacity === 0,
         translucent: this._cardOpacity < 100,
+        rows,
         "horizontal-center": this._config.horizontal_alignment === "center",
         "horizontal-right": this._config.horizontal_alignment === "right",
         "vertical-center": this._config.vertical_alignment === "center",
@@ -383,7 +392,7 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
           : nothing
       }
       <div class="card-content">
-        <ul>
+        <ul role=${rows ? "list" : nothing}>
           ${
             !this._config.entities
               ? html`<li>No calendar selected</li>`
@@ -391,26 +400,51 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
                 ? html`<li>Loading events...</li>`
                 : sortedEvents.length === 0
                   ? html`<li>No events</li>`
-                  : sortedEvents.map((event) => {
-                      const startDate = new Date(event.start);
-                      const showTimeOnly = isToday(startDate);
+                  : rows
+                    ? this._renderRows(sortedEvents, now)
+                    : sortedEvents.map((event) => {
+                        const startDate = new Date(event.start);
+                        const showTimeOnly = isToday(startDate);
 
-                      const dateTime = formatDateTime(
-                        startDate,
-                        this.hass.locale.language || "en",
-                        showTimeOnly
-                      );
+                        const dateTime = formatDateTime(
+                          startDate,
+                          this.hass.locale.language || "en",
+                          showTimeOnly
+                        );
 
-                      const duration = formatDuration(event.start, event.end ?? event.start);
+                        const duration = formatDuration(
+                          event.start,
+                          event.end ?? event.start
+                        );
 
-                      return html`<li>
-                        [${dateTime}] ${event.title} (${duration})
-                      </li>`;
-                    })
+                        return html`<li>
+                          [${dateTime}] ${event.title} (${duration})
+                        </li>`;
+                      })
           }
         </ul>
       </div>
     </ha-card>`;
+  }
+
+  private _renderRows(events: CalendarEvent[], now: Date) {
+    const icons = calendarIcons(this._config);
+    const options = whenOptions(this.hass, now);
+
+    return events.map((event) => {
+      const calendar = this.hass.states[event.calendar];
+
+      return html`<li class="event">
+        <ha-state-icon
+          aria-hidden="true"
+          .hass=${this.hass}
+          .stateObj=${calendar}
+          .icon=${icons[event.calendar] || (calendar ? undefined : "mdi:calendar")}
+        ></ha-state-icon>
+        <span class="name">${event.title}</span>
+        <span class="when">${formatWhen(event, options)}</span>
+      </li>`;
+    });
   }
 
   static get styles(): CSSResultGroup {
@@ -498,6 +532,57 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
 
         li {
           padding: 0;
+        }
+
+        ha-card.rows .card-content {
+          padding-block: var(--ha-space-3);
+        }
+        ha-card.rows.hide-background .card-content {
+          padding-block: var(--ha-space-1);
+        }
+        ha-card.rows ul {
+          list-style: none;
+          padding-inline-start: 0;
+        }
+        ha-card.rows li {
+          padding-block: var(--ha-space-1);
+          line-height: 18px;
+        }
+
+        .event {
+          display: flex;
+          align-items: center;
+          gap: var(--ha-space-3);
+        }
+        ha-card.horizontal-center .event {
+          justify-content: center;
+        }
+        ha-card.horizontal-right .event {
+          justify-content: flex-end;
+        }
+        .event ha-state-icon {
+          --mdc-icon-size: 18px;
+          display: flex;
+          flex: none;
+          width: 18px;
+          color: var(--secondary-text-color);
+        }
+        .event .name {
+          flex: 1;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          color: var(--primary-text-color);
+        }
+        ha-card.horizontal-center .event .name,
+        ha-card.horizontal-right .event .name {
+          flex: 0 1 auto;
+        }
+        .event .when {
+          flex: none;
+          color: var(--secondary-text-color);
+          white-space: nowrap;
         }
       `,
     ];

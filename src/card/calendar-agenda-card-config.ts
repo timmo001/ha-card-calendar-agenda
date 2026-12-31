@@ -8,13 +8,20 @@ import {
   object,
   optional,
   string,
+  union,
 } from "superstruct";
 import { LovelaceCardConfig } from "../ha";
 import { lovelaceCardConfigStruct } from "../shared/config/lovelace-card-config";
 
+export interface CalendarEntityConfig {
+  entity: string;
+  icon?: string;
+}
+
 export interface CalendarAgendaCardConfig extends LovelaceCardConfig {
   title?: string;
-  entities?: string[];
+  layout?: "list" | "rows";
+  entities?: (string | CalendarEntityConfig)[];
   date_range?:
     | "today"
     | "today_tomorrow"
@@ -36,7 +43,15 @@ export const calendarAgendaCardConfigStruct = assign(
   lovelaceCardConfigStruct,
   object({
     title: optional(string()),
-    entities: optional(array(string())),
+    layout: optional(enums(["list", "rows"])),
+    entities: optional(
+      array(
+        union([
+          string(),
+          object({ entity: string(), icon: optional(string()) }),
+        ])
+      )
+    ),
     date_range: optional(defaulted(string(), "today")),
     card_opacity: optional(number()),
     hide_background: optional(boolean()),

@@ -1,3 +1,33 @@
+import type { HomeAssistant } from "../ha";
+import { TimeZone } from "../ha/data/translation";
+import type { WhenOptions } from "./event-when";
+
+function useAmPm({ language, time_format }: HomeAssistant["locale"]): boolean {
+  if (time_format === "12" || time_format === "24") {
+    return time_format === "12";
+  }
+
+  // No language uses the browser's own setting, which is what system means.
+  return (
+    new Intl.DateTimeFormat(time_format === "language" ? language : undefined, {
+      hour: "numeric",
+    }).resolvedOptions().hour12 === true
+  );
+}
+
+/** The user's language, time zone and 12 or 24 hour setting, for an event. */
+export function whenOptions(hass: HomeAssistant, now: Date): WhenOptions {
+  return {
+    now,
+    language: hass.locale.language || "en",
+    timeZone:
+      hass.locale.time_zone === TimeZone.server
+        ? hass.config.time_zone
+        : Intl.DateTimeFormat().resolvedOptions().timeZone,
+    hour12: useAmPm(hass.locale),
+  };
+}
+
 export function isToday(date: Date): boolean {
   const today = new Date();
 
