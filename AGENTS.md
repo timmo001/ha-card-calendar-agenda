@@ -24,8 +24,8 @@ changes are allowed.
 
 ## Rollout
 
-- Lint, build and Marketplace validate run on pull requests and on pushes to `main`.
-  They come from `timmo001/workflows`, pinned in `.github/workflows/`.
+- Lint, test, build and Marketplace validate run on pull requests and on pushes to
+  `main`. They come from `timmo001/workflows`, pinned in `.github/workflows/`.
 - A GitHub release runs the release workflow, which publishes
   `calendar-agenda-card.js`.
 - Upkeep applies the dependency updates, following `renovate.json`.
