@@ -75,8 +75,19 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
     this._scheduleFetch();
   }
 
+  connectedCallback(): void {
+    super.connectedCallback();
+
+    // Keeps "Today" and "Until 13:00" right when no entity changes state
+    clearInterval(this._clockInterval);
+    this._clockInterval = window.setInterval(() => this.requestUpdate(), 60000);
+  }
+
   disconnectedCallback(): void {
     super.disconnectedCallback();
+
+    clearInterval(this._clockInterval);
+    this._clockInterval = undefined;
 
     if (this._fetchTimeout) {
       clearTimeout(this._fetchTimeout);
@@ -92,6 +103,7 @@ export class CalendarAgendaCard extends BaseElement implements LovelaceCard {
 
   @state() private _events?: CalendarEvent[];
 
+  private _clockInterval?: number;
   private _fetchTimeout?: number;
   private _lastEntityIds?: string[];
 
