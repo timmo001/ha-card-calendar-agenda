@@ -55,6 +55,7 @@ declare global {
 }
 
 export interface EntityRegistryDisplayEntry {
+  icon?: string;
   entity_id: string;
   name?: string;
   device_id?: string;

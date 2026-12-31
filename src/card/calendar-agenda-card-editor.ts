@@ -1,4 +1,4 @@
-import { html, LitElement, nothing, css } from "lit";
+import { html, LitElement, nothing, css, PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { assert } from "superstruct";
 import { configElementStyle, HomeAssistant } from "../ha";
@@ -8,6 +8,12 @@ import {
   CalendarAgendaCardConfig,
   calendarAgendaCardConfigStruct,
 } from "./calendar-agenda-card-config";
+import {
+  calendarIds,
+  CalendarAgendaCardFormData,
+  configToForm,
+  formToConfig,
+} from "./calendar-entities";
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -15,13 +21,57 @@ declare global {
   }
 }
 
+const BULLET_SCHEMA: HaFormSchema = {
+  name: "bullet_type",
+  selector: {
+    select: {
+      mode: "dropdown",
+      options: [
+        { value: "disc", label: "Disc" },
+        { value: "circle", label: "Circle" },
+        { value: "square", label: "Square" },
+        { value: "none", label: "None" },
+        { value: "decimal", label: "Numbered" },
+        { value: "dash", label: "Dash" },
+      ],
+    },
+  },
+};
+
+/** An icon picker for each calendar, showing the entity's own icon until set. */
+const iconsSchema = (
+  hass: HomeAssistant,
+  calendars: string[]
+): HaFormSchema => ({
+  name: "icons",
+  type: "grid",
+  schema: calendars.map((entity) => ({
+    name: entity,
+    selector: {
+      icon: {
+        placeholder:
+          hass.entities?.[entity]?.icon ??
+          hass.states[entity]?.attributes.icon ??
+          "mdi:calendar",
+      },
+    },
+  })),
+});
+
 @customElement(CARD_EDITOR_NAME)
 export class CalendarAgendaCardEditor extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @state() private _config?: CalendarAgendaCardConfig;
 
-  private _schema: readonly HaFormSchema[] = [
+  /** Kept between renders, so a state change doesn't redraw the form. */
+  private _data?: CalendarAgendaCardFormData;
+
+  private _schema?: readonly HaFormSchema[];
+
+  private _buildSchema = (
+    layoutSchema: HaFormSchema
+  ): readonly HaFormSchema[] => [
     {
       name: "title",
       selector: {
@@ -55,21 +105,18 @@ export class CalendarAgendaCardEditor extends LitElement {
       },
     },
     {
-      name: "bullet_type",
+      name: "layout",
       selector: {
         select: {
           mode: "dropdown",
           options: [
-            { value: "disc", label: "Disc" },
-            { value: "circle", label: "Circle" },
-            { value: "square", label: "Square" },
-            { value: "none", label: "None" },
-            { value: "decimal", label: "Numbered" },
-            { value: "dash", label: "Dash" },
+            { value: "list", label: "List" },
+            { value: "rows", label: "Rows" },
           ],
         },
       },
     },
+    layoutSchema,
     {
       name: "",
       type: "grid",
@@ -128,7 +175,7 @@ export class CalendarAgendaCardEditor extends LitElement {
         boolean: {},
       },
     },
-  ] as const;
+  ];
 
   public setConfig(config: CalendarAgendaCardConfig): void {
     assert(config, calendarAgendaCardConfigStruct);
@@ -144,6 +191,25 @@ export class CalendarAgendaCardEditor extends LitElement {
     this._config = config;
   }
 
+  protected willUpdate(changedProps: PropertyValues): void {
+    const firstHass = changedProps.has("hass") && !changedProps.get("hass");
+
+    if (
+      !this.hass ||
+      !this._config ||
+      !(changedProps.has("_config") || firstHass)
+    ) {
+      return;
+    }
+
+    this._data = configToForm(this._config);
+    this._schema = this._buildSchema(
+      this._config.layout === "rows"
+        ? iconsSchema(this.hass, calendarIds(this._config))
+        : BULLET_SCHEMA
+    );
+  }
+
   protected render() {
     if (!this.hass || !this._config) {
       return nothing;
@@ -152,7 +218,7 @@ export class CalendarAgendaCardEditor extends LitElement {
     return html`
       <ha-form
         .hass=${this.hass}
-        .data=${this._config}
+        .data=${this._data}
         .schema=${this._schema}
         .computeLabel=${this._computeLabelCallback}
         .computeHelper=${this._computeHelperCallback}
@@ -162,12 +228,14 @@ export class CalendarAgendaCardEditor extends LitElement {
   }
 
   private _valueChanged = (
-    ev: CustomEvent<{ value: CalendarAgendaCardConfig }>
+    ev: CustomEvent<{ value: CalendarAgendaCardFormData }>
   ): void => {
-    const newConfig = ev.detail.value;
+    if (!this._config) {
+      return;
+    }
 
     const config: CalendarAgendaCardConfig = {
-      ...newConfig,
+      ...formToConfig(ev.detail.value, this._config),
       type: `custom:${CARD_NAME}`,
     };
 
@@ -186,6 +254,8 @@ export class CalendarAgendaCardEditor extends LitElement {
         return "The calendar entities to display";
       case "date_range":
         return "Which days to show events for";
+      case "layout":
+        return "How each event is shown";
       case "bullet_type":
         return "Marker shown before each event";
       case "horizontal_alignment":
@@ -211,6 +281,8 @@ export class CalendarAgendaCardEditor extends LitElement {
         return "Calendar Entities";
       case "date_range":
         return "Date Range";
+      case "layout":
+        return "Layout";
       case "bullet_type":
         return "Bullet Type";
       case "horizontal_alignment":
@@ -224,9 +296,20 @@ export class CalendarAgendaCardEditor extends LitElement {
       case "dedupe_events":
         return "Deduplicate Events";
       default:
-        return undefined;
+        return this._calendarName(schema.name);
     }
   };
+
+  /** Each icon picker is named by its calendar's entity ID. */
+  private _calendarName(entity: string): string | undefined {
+    if (!entity.startsWith("calendar.")) {
+      return undefined;
+    }
+
+    const name = this.hass?.states[entity]?.attributes.friendly_name;
+
+    return `${name ?? entity} Icon`;
+  }
 
   static get styles() {
     return [
