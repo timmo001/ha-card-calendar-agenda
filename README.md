@@ -5,7 +5,9 @@ A custom Home Assistant card for displaying calendar events in a simple agenda v
 > [!WARNING]
 > This card is experimental, breaking changes may occur.
 
-<img width="1481" height="1385" alt="image" src="https://github.com/user-attachments/assets/7c502632-7059-40df-a0f2-6e5240a9fc10" />
+| List (the default)                                                                  | Rows                                                                                     |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| ![Bullets, each with the start, the name and the length of an event](docs/list.png) | ![Rows, each with a calendar's icon, the name of an event and when it is](docs/rows.png) |
 
 <!-- ha-marketplace:exclude-start -->
 
@@ -36,3 +38,38 @@ Add the card to your dashboard using the Lovelace UI editor or YAML:
 ```yaml
 type: custom:calendar-agenda-card
 ```
+
+For a row per event, with an icon for each calendar:
+
+```yaml
+type: custom:calendar-agenda-card
+layout: rows
+date_range: today
+entities:
+  - entity: calendar.family
+    icon: mdi:home-heart
+  - entity: calendar.holidays
+    icon: mdi:party-popper
+  - calendar.work
+```
+
+### Options
+
+All of them are in the visual editor.
+
+| Option                 | Default | Description                                                                                  |
+| ---------------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `title`                | None    | Title shown at the top of the card                                                           |
+| `entities`             | None    | The calendars to show, each an entity ID, or `entity` with an optional `icon`                |
+| `date_range`           | `today` | `today`, `today_tomorrow`, `next_3_days`, `tomorrow`, `week` (7 days) or `this_week`         |
+| `layout`               | `list`  | `list` for bullets, or `rows` for an icon, the name and when it is                           |
+| `bullet_type`          | `disc`  | `disc`, `circle`, `square`, `none`, `decimal` or `dash`, in the `list` layout                |
+| `horizontal_alignment` | `left`  | `left`, `center` or `right`                                                                  |
+| `vertical_alignment`   | `top`   | `top`, `center` or `bottom`                                                                  |
+| `card_opacity`         | `100`   | Opacity of the card's background and border, from 0 to 100                                   |
+| `hide_when_empty`      | `false` | Hide the card when there are no events                                                       |
+| `dedupe_events`        | `false` | Show events with the same title and start once, from the calendar that's first in `entities` |
+
+The icons are shown in the `rows` layout. A calendar without an `icon` uses its entity's own.
+
+Rows show events under way first, the soonest to end on top, then the coming ones. Times and days follow the language, time format and time zone in your Home Assistant profile.
