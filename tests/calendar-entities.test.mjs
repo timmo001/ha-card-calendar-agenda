@@ -16,6 +16,24 @@ test("the editor leaves an old config as it was written", () => {
   );
 });
 
+test("the editor keeps the order the keys were written in", () => {
+  const keys = (config, changes) =>
+    Object.keys(formToConfig({ ...configToForm(config), ...changes }, config));
+
+  assert.deepEqual(keys(old), ["type", "entities", "bullet_type"]);
+  assert.deepEqual(keys(old, { title: "Agenda", layout: "rows" }), [
+    "type",
+    "entities",
+    "bullet_type",
+    "layout",
+    "title",
+  ]);
+
+  const rows = { layout: "rows", ...old };
+
+  assert.deepEqual(keys(rows, { bullet_type: "disc" }), Object.keys(rows));
+});
+
 test("icons survive the list layout and other calendars being changed", () => {
   const config = {
     ...old,
